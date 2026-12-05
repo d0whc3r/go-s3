@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: Build, Vet & Test
@@ -63,24 +67,26 @@ jobs:
             -e POSTGRES_PASSWORD=password \
             postgres:19-alpine
           trap 'docker rm -f minio mysql postgres >/dev/null 2>&1 || true' EXIT
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:9000/minio/health/live >/dev/null; then
-              break
-            fi
-            sleep 2
-          done
-          for i in $(seq 1 30); do
-            if docker exec mysql mysql -h 127.0.0.1 -uroot -ppassword -e "SELECT 1" classicmodels >/dev/null 2>&1; then
-              break
-            fi
-            sleep 2
-          done
-          for i in $(seq 1 30); do
-            if docker exec postgres pg_isready -U postgres -d app >/dev/null 2>&1; then
-              break
-            fi
-            sleep 2
-          done
+          # Check each service through the host port that the tests use.
+          # A check inside the container can pass while the init server runs.
+          wait_for() {
+            name="$1"; shift
+            for _ in $(seq 1 60); do
+              if "$@" >/dev/null 2>&1; then
+                echo "${name} is ready"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "::error::${name} did not become ready in time"
+            docker logs "${name}" 2>&1 | tail -n 50
+            return 1
+          }
+          wait_for minio curl -sf http://localhost:9000/minio/health/live
+          wait_for mysql docker run --rm --network host mysql:26.10 \
+            mysql -h 127.0.0.1 -P 9001 -uroot -ppassword -e "SELECT 1 FROM products LIMIT 1" classicmodels
+          wait_for postgres docker run --rm --network host postgres:19-alpine \
+            pg_isready -h 127.0.0.1 -p 9002 -U postgres -d app
           docker exec postgres psql -U postgres -d app -c "CREATE TABLE items (id SERIAL PRIMARY KEY, name TEXT NOT NULL); INSERT INTO items (name) VALUES ('one'), ('two');"
           go test -race -tags=integration -v ./tests/...
         env:
@@ -151,7 +157,7 @@ jobs:
             RANGE="HEAD"
           else
             # Skip if HEAD already has a release tag.
-            if git tag --points-at HEAD | grep -q '^v'; then
+            if grep -q '^v' <<< "$(git tag --points-at HEAD)"; then
               VER="${LAST_TAG#v}"
               echo "version=${VER}" >> "$GITHUB_OUTPUT"
               echo "released=false" >> "$GITHUB_OUTPUT"
@@ -167,11 +173,11 @@ jobs:
 
           COMMITS=$(git log "${RANGE}" --format='%s%n%b')
           BUMP=""
-          if echo "${COMMITS}" | grep -Eq '^[a-z]+(\([^)]+\))?!:|^BREAKING CHANGE:'; then
+          if grep -Eq '^[a-z]+(\([^)]+\))?!:|^BREAKING CHANGE:' <<< "${COMMITS}"; then
             BUMP="major"
-          elif echo "${COMMITS}" | grep -Eq '^feat(\([^)]+\))?:'; then
+          elif grep -Eq '^feat(\([^)]+\))?:' <<< "${COMMITS}"; then
             BUMP="minor"
-          elif echo "${COMMITS}" | grep -Eq '^(fix|perf)(\([^)]+\))?:'; then
+          elif grep -Eq '^(fix|perf)(\([^)]+\))?:' <<< "${COMMITS}"; then
             BUMP="patch"
           fi
 
