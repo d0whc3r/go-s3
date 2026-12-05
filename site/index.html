@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gos3: back up files and databases to S3-compatible storage</title>
+<meta name="description" content="gos3 is a single Go binary that backs up files and MySQL, PostgreSQL, SQLite, and MongoDB databases to any S3-compatible bucket, with zip compression and retention cleanup.">
+<meta name="theme-color" content="#123a73">
+<link rel="canonical" href="https://d0whc3r.github.io/go-s3/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="gos3: back up files and databases to S3">
+<meta property="og:description" content="One Go binary. Zip, upload, and prune old backups on AWS S3, MinIO, Cloudflare R2, and other S3-compatible storage.">
+<meta property="og:url" content="https://d0whc3r.github.io/go-s3/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23123a73'/%3E%3Crect x='3.5' y='3.5' width='25' height='25' fill='none' stroke='%23f2f6fb' stroke-width='1'/%3E%3Cpath d='M9 21V11h9M9 16h6M23 11v10' fill='none' stroke='%23f2f6fb' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="slab">
+  <div class="container slab__row">
+    <a class="wordmark" href="./" aria-label="gos3 home">gos3</a>
+    <nav aria-label="Main">
+      <ul class="slab__links">
+        <li><a href="#install">Install</a></li>
+        <li><a href="#retention">Retention</a></li>
+        <li><a href="#reference">Reference</a></li>
+        <li><a href="https://github.com/d0whc3r/go-s3">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="install" aria-labelledby="hero-title">
+  <div class="container hero__grid">
+    <div class="hero__text">
+      <h1 id="hero-title">Files and databases, into any S3&nbsp;bucket</h1>
+      <p class="lead">One Go binary that zips, uploads, and prunes old backups.</p>
+      <p class="hero__links"><a class="btn btn--primary" href="https://github.com/d0whc3r/go-s3/releases/latest">Download a release</a> <a class="btn" href="https://github.com/d0whc3r/go-s3">Source on GitHub</a></p>
+    </div>
+
+    <div class="counter fig" data-switch>
+      <div class="seg" role="tablist" aria-label="Install method">
+        <button type="button" role="tab" id="t-curl" aria-controls="p-curl" aria-selected="true">curl</button>
+        <button type="button" role="tab" id="t-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1">Docker</button>
+        <button type="button" role="tab" id="t-go" aria-controls="p-go" aria-selected="false" tabindex="-1">go install</button>
+      </div>
+      <div class="counter__panels">
+      <div role="tabpanel" id="p-curl" aria-labelledby="t-curl" class="counter__panel">
+        <div class="code" data-name="install command"><pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/<wbr>d0whc3r/<wbr>go-s3/<wbr>master/<wbr>install.sh | sh</code></pre></div>
+        <p class="counter__note">Linux, macOS, and FreeBSD. The script checks the SHA-256 sum and installs to <code>/usr/local/bin</code>. Set <code>VERSION</code> or <code>INSTALL_DIR</code> to change it.</p>
+      </div>
+      <div role="tabpanel" id="p-docker" aria-labelledby="t-docker" class="counter__panel">
+        <div class="code" data-name="Docker command"><pre tabindex="0"><code>docker run --rm --env-file .env -v "$(pwd)/data:/data:ro" d0whc3r/gos3 -b /data -f daily -z</code></pre></div>
+        <p class="counter__note">A distroless image for <code>linux/amd64</code> and <code>linux/arm64</code>. Mount what you back up.</p>
+      </div>
+      <div role="tabpanel" id="p-go" aria-labelledby="t-go" class="counter__panel">
+        <div class="code" data-name="go install command"><pre tabindex="0"><code>go install github.com/d0whc3r/go-s3@latest</code></pre></div>
+        <p class="counter__note">Needs Go 1.27 or newer.</p>
+      </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--split" aria-labelledby="run-title">
+  <div class="container split">
+    <div class="split__text">
+      <h2 id="run-title">A nightly backup in one line</h2>
+      <p>Put the bucket and keys in the environment. Each flag adds one job to the run.</p>
+      <dl class="facts">
+        <div><dt><code>-b</code></dt><dd>a file, a folder, or a quoted glob</dd></div>
+        <div><dt><code>-z</code></dt><dd>one timestamped zip archive</dd></div>
+        <div><dt><code>-d</code></dt><dd>delete objects older than a duration</dd></div>
+      </dl>
+    </div>
+    <figure class="term fig">
+      <div class="code" data-name="backup command"><pre tabindex="0"><code><span class="c"># .env holds ENDPOINT, BUCKET, ACCESS_KEY, SECRET_KEY</span>
+gos3 -b /var/www/uploads -f daily -z -d daily=14d</code></pre></div>
+      <pre class="out" aria-label="Output"><samp>[go-s3] Deleted 1 file(s) in folder 'daily' older than '14d' in bucket 'my-backups'
+[go-s3] Backup success in bucket 'my-backups'</samp></pre>
+      <figcaption>Example output. The run deletes first, then uploads <span class="num">daily/zipped_2026-12-05.020000.zip</span>.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec--band" id="databases" aria-labelledby="db-title">
+  <div class="container">
+    <div class="head-split">
+      <h2 id="db-title">Four engines, no dump tools</h2>
+      <p class="lead">The drivers are compiled in. You do not install <code>mysqldump</code> or <code>pg_dump</code>.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="register register--db">
+        <thead><tr><th scope="col">Engine</th><th scope="col">Flag</th><th scope="col">What it writes</th><th scope="col">File name</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">MySQL, MariaDB</th><td><code>--mysql</code></td><td>SQL dump</td><td><code>mysqldump-&lt;db&gt;-&lt;time&gt;.sql</code></td></tr>
+          <tr><th scope="row">PostgreSQL</th><td><code>--postgres</code></td><td>Schema and data as SQL, one schema</td><td><code>pgdump-&lt;db&gt;-&lt;time&gt;.sql</code></td></tr>
+          <tr><th scope="row">SQLite</th><td><code>--sqlite &lt;path&gt;</code></td><td>Live snapshot with <code>VACUUM INTO</code></td><td><code>sqlite-&lt;name&gt;-&lt;time&gt;.sqlite</code></td></tr>
+          <tr><th scope="row">MongoDB</th><td><code>--mongodb</code></td><td>Every collection as Extended JSON</td><td><code>mongodump-&lt;db&gt;-&lt;time&gt;.json</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="register__note">Run several engines at once with a repeated <code>--db</code>, for example <code>--db postgres --db mongodb</code>.</p>
+  </div>
+</section>
+
+<section class="sec" id="retention" aria-labelledby="ret-title">
+  <div class="container">
+    <div class="head-split">
+      <h2 id="ret-title">Measure the retention window</h2>
+      <p class="lead">Type a <code>-d</code> value. The cutoff uses the same rules as gos3.</p>
+    </div>
+    <div class="ret fig">
+      <label class="ret__label" for="ret-input">Duration</label>
+      <input class="ret__input" id="ret-input" name="duration" type="text" value="1M15d" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="ret-result">
+      <div class="dim-run">
+        <div class="dim-run__ends">
+          <span class="num" id="ret-from">cutoff</span>
+          <span class="num" id="ret-to">now</span>
+        </div>
+        <div class="dim" aria-hidden="true"></div>
+        <p class="dim-run__value" id="ret-value" aria-hidden="true">1M15d</p>
+      </div>
+      <p class="ret__result" id="ret-result" role="status">With JavaScript on, this shows the cutoff date for your value.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="register register--units">
+        <caption class="visually-hidden">Duration units for --delete</caption>
+        <thead><tr><th scope="col">Unit</th><th scope="col">Write it as</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Seconds</th><td><code>s</code> <code>sec</code> <code>second</code> <code>seconds</code></td></tr>
+          <tr><th scope="row">Minutes</th><td><code>m</code> <code>min</code> <code>minute</code> <code>minutes</code></td></tr>
+          <tr><th scope="row">Hours</th><td><code>h</code> <code>hr</code> <code>hour</code> <code>hours</code></td></tr>
+          <tr><th scope="row">Days, weeks</th><td><code>d</code> <code>day</code> <code>days</code>, <code>w</code> <code>week</code> <code>weeks</code></td></tr>
+          <tr><th scope="row">Calendar months</th><td><code>M</code> <code>mo</code> <code>month</code> <code>months</code></td></tr>
+          <tr><th scope="row">Calendar years</th><td><code>y</code> <code>yr</code> <code>year</code> <code>years</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="register__note">Lowercase <code>m</code> is minutes and uppercase <code>M</code> is months. Go durations such as <code>1.5h</code> or <code>500ms</code> also work. Use <code>folder=7d</code> to scope a rule to one folder.</p>
+  </div>
+</section>
+
+<section class="sec sec--band" id="reference" aria-labelledby="ref-title">
+  <div class="container">
+    <div class="head-split">
+      <h2 id="ref-title">Every flag and variable</h2>
+      <p class="lead">Flags override environment variables. Copy <a href="https://github.com/d0whc3r/go-s3/blob/master/example.env">example.env</a> to start.</p>
+    </div>
+
+    <div class="ref" data-switch>
+      <div class="seg seg--wrap" role="tablist" aria-label="Reference group">
+        <button type="button" role="tab" id="t-flags" aria-controls="p-flags" aria-selected="true">Flags</button>
+        <button type="button" role="tab" id="t-s3" aria-controls="p-s3" aria-selected="false" tabindex="-1">S3</button>
+        <button type="button" role="tab" id="t-mysql" aria-controls="p-mysql" aria-selected="false" tabindex="-1">MySQL</button>
+        <button type="button" role="tab" id="t-pg" aria-controls="p-pg" aria-selected="false" tabindex="-1">PostgreSQL</button>
+        <button type="button" role="tab" id="t-sqlite" aria-controls="p-sqlite" aria-selected="false" tabindex="-1">SQLite</button>
+        <button type="button" role="tab" id="t-mongo" aria-controls="p-mongo" aria-selected="false" tabindex="-1">MongoDB</button>
+      </div>
+
+      <div role="tabpanel" id="p-flags" aria-labelledby="t-flags" class="ref__panel" tabindex="0">
+        <div class="table-wrap">
+        <table class="register register--ref">
+          <thead><tr><th scope="col">Flag</th><th scope="col">Short</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>--endpoint &lt;url&gt;</code></th><td><code>-e</code></td><td>S3-compatible endpoint URL</td></tr>
+            <tr><th scope="row"><code>--bucket &lt;name&gt;</code></th><td></td><td>Bucket to use</td></tr>
+            <tr><th scope="row"><code>--region &lt;region&gt;</code></th><td></td><td>S3 region</td></tr>
+            <tr><th scope="row"><code>--list</code></th><td><code>-l</code></td><td>List objects, inside <code>--folder</code> if set</td></tr>
+            <tr><th scope="row"><code>--backup &lt;path&gt;</code></th><td><code>-b</code></td><td>File, folder, or glob to upload; repeatable</td></tr>
+            <tr><th scope="row"><code>--folder &lt;prefix&gt;</code></th><td><code>-f</code></td><td>Folder prefix in the bucket</td></tr>
+            <tr><th scope="row"><code>--zip</code></th><td><code>-z</code></td><td>Upload one timestamped zip archive</td></tr>
+            <tr><th scope="row"><code>--zipname &lt;name&gt;</code></th><td><code>-n</code></td><td>Set the zip file name; turns on <code>--zip</code></td></tr>
+            <tr><th scope="row"><code>--replace</code></th><td><code>-r</code></td><td>Overwrite objects that exist</td></tr>
+            <tr><th scope="row"><code>--create</code></th><td><code>-c</code></td><td>Create the bucket if it does not exist</td></tr>
+            <tr><th scope="row"><code>--delete &lt;spec&gt;</code></th><td><code>-d</code></td><td>Delete objects older than a duration; repeatable</td></tr>
+            <tr><th scope="row"><code>--db &lt;engine&gt;</code></th><td></td><td><code>mysql</code>, <code>mariadb</code>, <code>postgres</code>, <code>sqlite</code>, or <code>mongodb</code>; repeatable</td></tr>
+            <tr><th scope="row"><code>--mysql</code></th><td><code>-m</code></td><td>Same as <code>--db mysql</code></td></tr>
+            <tr><th scope="row"><code>--postgres</code></th><td></td><td>Same as <code>--db postgres</code></td></tr>
+            <tr><th scope="row"><code>--sqlite &lt;path&gt;</code></th><td></td><td>Same as <code>--db sqlite</code>, with the file path</td></tr>
+            <tr><th scope="row"><code>--mongodb</code></th><td></td><td>Same as <code>--db mongodb</code></td></tr>
+            <tr><th scope="row"><code>--update</code></th><td></td><td>Replace this binary with the latest release</td></tr>
+            <tr><th scope="row"><code>--debug</code></th><td></td><td>Write debug logs to stderr</td></tr>
+            <tr><th scope="row"><code>--version</code></th><td><code>-v</code></td><td>Print the version</td></tr>
+            <tr><th scope="row"><code>--help</code></th><td><code>-h</code></td><td>Print help</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="p-s3" aria-labelledby="t-s3" class="ref__panel" tabindex="0">
+        <div class="table-wrap">
+        <table class="register register--ref register--env">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it sets</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>ENDPOINT</code></th><td>required</td><td>Endpoint URL, or <code>-e</code></td></tr>
+            <tr><th scope="row"><code>BUCKET</code></th><td>required</td><td>Bucket name, or <code>--bucket</code></td></tr>
+            <tr><th scope="row"><code>ACCESS_KEY</code></th><td>none</td><td>Access key ID</td></tr>
+            <tr><th scope="row"><code>SECRET_KEY</code></th><td>none</td><td>Secret access key</td></tr>
+            <tr><th scope="row"><code>REGION</code></th><td><code>us-east-1</code></td><td>Region, or <code>--region</code></td></tr>
+            <tr><th scope="row"><code>MAX_RETRIES</code></th><td><code>3</code></td><td>Retry attempts for S3 calls</td></tr>
+            <tr><th scope="row"><code>FORCE_PATH_STYLE</code></th><td><code>true</code></td><td>Path-style URLs, for MinIO and other self-hosted S3</td></tr>
+            <tr><th scope="row"><code>SSL_ENABLED</code></th><td><code>false</code></td><td>Use <code>https://</code> when <code>ENDPOINT</code> has no scheme</td></tr>
+            <tr><th scope="row"><code>DEBUG</code></th><td><code>false</code></td><td>Debug logs, or <code>--debug</code></td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="register__note">Without <code>ACCESS_KEY</code> and <code>SECRET_KEY</code>, gos3 uses the AWS credential chain: the shared credentials file, an IAM role, and so on.</p>
+      </div>
+
+      <div role="tabpanel" id="p-mysql" aria-labelledby="t-mysql" class="ref__panel" tabindex="0">
+        <div class="table-wrap">
+        <table class="register register--ref register--env">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it sets</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>MYSQL_HOST</code></th><td><code>localhost</code></td><td>Host name</td></tr>
+            <tr><th scope="row"><code>MYSQL_PORT</code></th><td><code>3306</code></td><td>Port</td></tr>
+            <tr><th scope="row"><code>MYSQL_USER</code></th><td>required</td><td>User</td></tr>
+            <tr><th scope="row"><code>MYSQL_PASSWORD</code></th><td>required</td><td>Password</td></tr>
+            <tr><th scope="row"><code>MYSQL_DATABASE</code></th><td>required</td><td>Database to dump</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="p-pg" aria-labelledby="t-pg" class="ref__panel" tabindex="0">
+        <div class="table-wrap">
+        <table class="register register--ref register--env">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it sets</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>POSTGRES_URL</code></th><td>none</td><td>Full connection URI; used before the fields below</td></tr>
+            <tr><th scope="row"><code>POSTGRES_HOST</code></th><td><code>localhost</code></td><td>Host name</td></tr>
+            <tr><th scope="row"><code>POSTGRES_PORT</code></th><td><code>5432</code></td><td>Port</td></tr>
+            <tr><th scope="row"><code>POSTGRES_USER</code></th><td>required*</td><td>User</td></tr>
+            <tr><th scope="row"><code>POSTGRES_PASSWORD</code></th><td>none</td><td>Password</td></tr>
+            <tr><th scope="row"><code>POSTGRES_DATABASE</code></th><td>required*</td><td>Database to dump</td></tr>
+            <tr><th scope="row"><code>POSTGRES_SSLMODE</code></th><td><code>prefer</code></td><td><code>disable</code>, <code>prefer</code>, <code>require</code>, or <code>verify-full</code></td></tr>
+            <tr><th scope="row"><code>POSTGRES_SCHEMA</code></th><td><code>public</code></td><td>Schema to dump</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="register__note">* Set <code>POSTGRES_URL</code>, or set <code>POSTGRES_USER</code> and <code>POSTGRES_DATABASE</code>.</p>
+      </div>
+
+      <div role="tabpanel" id="p-sqlite" aria-labelledby="t-sqlite" class="ref__panel" tabindex="0">
+        <div class="table-wrap">
+        <table class="register register--ref register--env">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it sets</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>SQLITE_PATH</code></th><td>required</td><td>Path to the database file, or <code>--sqlite &lt;path&gt;</code></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="p-mongo" aria-labelledby="t-mongo" class="ref__panel" tabindex="0">
+        <div class="table-wrap">
+        <table class="register register--ref register--env">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it sets</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>MONGO_URI</code></th><td>none</td><td>Full URI, <code>mongodb://</code> or <code>mongodb+srv://</code></td></tr>
+            <tr><th scope="row"><code>MONGO_HOST</code></th><td><code>localhost</code></td><td>Host name, when <code>MONGO_URI</code> is empty</td></tr>
+            <tr><th scope="row"><code>MONGO_PORT</code></th><td><code>27017</code></td><td>Port</td></tr>
+            <tr><th scope="row"><code>MONGO_USER</code></th><td>none</td><td>User</td></tr>
+            <tr><th scope="row"><code>MONGO_PASSWORD</code></th><td>none</td><td>Password</td></tr>
+            <tr><th scope="row"><code>MONGO_DATABASE</code></th><td>required</td><td>Database to dump</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="storage" aria-labelledby="st-title">
+  <div class="container elev">
+    <div class="elev__col">
+      <h2 id="st-title">Any S3 API</h2>
+      <p>gos3 uses the AWS SDK for Go v2 with a custom endpoint. Tested against MinIO in CI.</p>
+      <ul class="providers">
+        <li>AWS S3</li>
+        <li>MinIO</li>
+        <li>Cloudflare R2</li>
+        <li>DigitalOcean Spaces</li>
+        <li>Backblaze B2</li>
+      </ul>
+    </div>
+    <div class="elev__col">
+      <h2 id="up-title">Update in place</h2>
+      <p>The binary finds the latest GitHub release, checks its SHA-256 sum, and replaces itself.</p>
+      <div class="code" data-name="update command"><pre tabindex="0"><code>sudo gos3 --update</code></pre></div>
+      <p class="register__note">Use <code>sudo</code> only when the binary is in <code>/usr/local/bin</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="close" aria-labelledby="close-title">
+  <div class="container close__row">
+    <h2 id="close-title">Install gos3</h2>
+    <div class="code close__code" data-name="install command"><pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/<wbr>d0whc3r/<wbr>go-s3/<wbr>master/<wbr>install.sh | sh</code></pre></div>
+  </div>
+</section>
+
+</main>
+
+<footer class="mast">
+  <div class="container">
+    <p class="mast__word" aria-hidden="true">gos3</p>
+    <ul class="mast__links">
+      <li><a href="https://github.com/d0whc3r/go-s3">GitHub</a></li>
+      <li><a href="https://github.com/d0whc3r/go-s3/releases">Releases</a></li>
+      <li><a href="https://hub.docker.com/r/d0whc3r/gos3">Docker Hub</a></li>
+      <li><a href="https://github.com/d0whc3r/go-s3/issues">Issues</a></li>
+      <li><a href="https://github.com/d0whc3r/node-s3">node-s3, the Node.js version</a></li>
+    </ul>
+    <p class="mast__legal">Apache License 2.0. Made by d0whc3r.</p>
+  </div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
