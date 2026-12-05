@@ -2,7 +2,6 @@ test.env
 .env
 build
 s3
-semantic-release
 coverage.out
 /coverage/*
 !/coverage/.gitkeep

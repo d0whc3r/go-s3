@@ -1,3 +1,7 @@
+# Changelog
+
+This file covers releases up to 1.1.3. For v2.0.0 and later, see [GitHub Releases](https://github.com/d0whc3r/go-s3/releases).
+
 ## 1.1.3 (2021-03-19)
 
 #### Bug Fixes

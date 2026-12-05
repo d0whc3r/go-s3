@@ -107,7 +107,7 @@ func NewRootCmd(factory ClientFactory) *cobra.Command {
 	flags.StringVarP(&opts.Endpoint, "endpoint", "e", "", "S3-compatible endpoint URL (or $ENDPOINT)")
 	flags.StringVar(&opts.Bucket, "bucket", "", "Destination bucket name (or $BUCKET)")
 	flags.StringVar(&opts.Region, "region", "", "AWS/S3 region (or $REGION, default: us-east-1)")
-	flags.BoolVarP(&opts.List, "list", "l", false, "List all files in the bucket")
+	flags.BoolVarP(&opts.List, "list", "l", false, "List files in the bucket (inside --folder if set)")
 	flags.StringArrayVarP(&opts.Backup, "backup", "b", nil, "File, directory, or glob pattern to backup (repeatable)")
 	flags.BoolVarP(&opts.Zip, "zip", "z", false, "Compress backup files into a zip archive")
 	flags.StringVarP(&opts.ZipName, "zipname", "n", "", "Custom zip filename (implies --zip)")

@@ -1,5 +1,9 @@
 # gos3
 
+[![CI](https://github.com/d0whc3r/go-s3/actions/workflows/go.yml/badge.svg)](https://github.com/d0whc3r/go-s3/actions/workflows/go.yml) [![Pages](https://github.com/d0whc3r/go-s3/actions/workflows/pages.yml/badge.svg)](https://d0whc3r.github.io/go-s3/)
+
+Website: [d0whc3r.github.io/go-s3](https://d0whc3r.github.io/go-s3/)
+
 A lightweight command-line utility for backing up files, directories, and databases (**MySQL/MariaDB**, **PostgreSQL**, **SQLite**, and **MongoDB**) to any S3-compatible storage (AWS S3, MinIO, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, etc.), with built-in zip compression and automated retention cleanup.
 
 ## Features
@@ -32,11 +36,11 @@ curl -fsSL https://raw.githubusercontent.com/d0whc3r/go-s3/master/install.sh | V
 
 ### Download prebuilt binary
 
-Download the latest binary for your OS and architecture from the [GitHub Releases](https://github.com/d0whc3r/go-s3/releases) page, make it executable, and place it on your `PATH`:
+Download the latest binary for your OS and architecture from the [GitHub Releases](https://github.com/d0whc3r/go-s3/releases) page. Each file is named `gos3_v<version>_<os>-<arch>`, for example `gos3_v2.2.1_linux-amd64`. `SHA256SUMS.txt` holds the checksums. Make the file executable and put it on your `PATH`:
 
 ```bash
-chmod +x gos3
-sudo mv gos3 /usr/local/bin/gos3
+chmod +x gos3_v2.2.1_linux-amd64
+sudo mv gos3_v2.2.1_linux-amd64 /usr/local/bin/gos3
 ```
 
 ### Using Docker
@@ -146,7 +150,7 @@ gos3 [flags]
 | `--replace` | `-r` | Overwrite existing objects in S3 |
 | `--create` | `-c` | Create the destination bucket if it does not exist |
 | `--delete <spec>` | `-d` | Delete files older than a duration (e.g. `7d`, `1M`, or `folder=7d`; repeatable) |
-| `--db <engine>` | | Database engine to dump: `mysql`, `mariadb`, `postgres`, `sqlite`, `mongodb` (repeatable) |
+| `--db <engine>` | | Database engine to dump: `mysql`, `mariadb`, `postgres`, `sqlite`, `mongodb` (repeatable). Also accepts `postgresql`, `pg`, `sqlite3`, and `mongo` |
 | `--mysql` | `-m` | Shorthand for `--db mysql` |
 | `--postgres` | | Shorthand for `--db postgres` |
 | `--sqlite <path>` | | Shorthand for `--db sqlite` with database file path |
@@ -160,6 +164,7 @@ gos3 [flags]
 
 | Unit | Aliases | Meaning |
 | --- | --- | --- |
+| Sub-second | `ns`, `us`, `µs`, `ms` | Nanoseconds, microseconds, milliseconds |
 | Seconds | `s`, `sec`, `second`, `seconds` | Seconds |
 | Minutes | `m`, `min`, `minute`, `minutes` | Minutes |
 | Hours | `h`, `hr`, `hour`, `hours` | Hours |
@@ -168,7 +173,7 @@ gos3 [flags]
 | Months | `M`, `mo`, `month`, `months` | Calendar months |
 | Years | `y`, `yr`, `year`, `years` | Calendar years |
 
-> **Note:** Lowercase `m` means **minutes** and uppercase `M` means **months**. You can also combine units, such as `2d12h` or `1M15d`.
+> **Note:** Lowercase `m` means **minutes** and uppercase `M` means **months**. You can also combine units, such as `2d12h` or `1M15d`. Standard Go durations with fractions, such as `1.5h`, also work.
 
 ## Examples
 

@@ -5,7 +5,7 @@ Thank you for considering contributing to **go-s3**! This guide covers everythin
 ## Prerequisites
 
 - **Go** `1.27` or newer (matching `go.mod`)
-- **Docker** and **Docker Compose** (optional, only required for integration tests against MinIO and MySQL)
+- **Docker** and **Docker Compose** (optional, only required for integration tests against MinIO and the databases)
 - **golangci-lint** (optional, recommended for local linting)
 
 ## Project Structure
@@ -15,8 +15,11 @@ Thank you for considering contributing to **go-s3**! This guide covers everythin
 ├── cmd/                # Cobra CLI commands and flag wiring
 ├── internal/
 │   ├── config/         # Environment & CLI configuration, AWS SDK v2 S3 client factory
-│   ├── gos3/           # Core S3 operations, zip archiving, duration parser, MySQL dump
+│   ├── dbdump/         # MySQL/MariaDB, PostgreSQL, SQLite, and MongoDB dumpers
+│   ├── gos3/           # Core S3 operations, zip archiving, duration parser, database upload
+│   ├── updater/        # --update self-updater with SHA-256 verification
 │   └── version/        # Build-time version metadata
+├── site/               # Static website, deployed to GitHub Pages by .github/workflows/pages.yml
 ├── tests/              # Integration tests (build tag: integration) and sample fixtures
 ├── Dockerfile          # Multi-stage container build (distroless non-root runtime)
 ├── docker-compose.yml  # Local MinIO, MySQL, PostgreSQL, and MongoDB stack for integration testing
@@ -48,7 +51,7 @@ If you have `golangci-lint` installed:
 make lint
 ```
 
-### 3. Run integration tests (MinIO + MySQL)
+### 3. Run integration tests (MinIO and databases)
 
 1. Copy the test environment template:
 
@@ -56,7 +59,9 @@ make lint
    cp test-example.env test.env
    ```
 
-2. Start the local MinIO and MySQL containers:
+   `test-example.env` covers MinIO and MySQL. To also test PostgreSQL or MongoDB, add their variables (see `example.env`) with the ports from `docker-compose.yml`.
+
+2. Start the local MinIO, MySQL, PostgreSQL, and MongoDB containers:
 
    ```bash
    make docker-up
