@@ -1,4 +1,4 @@
-GOS3_VERSION ?= $(shell cat .version)
+GOS3_VERSION ?= $(or $(patsubst v%,%,$(shell git describe --tags --abbrev=0 2>/dev/null)),dev)
 LDFLAGS := -s -w -X github.com/d0whc3r/go-s3/internal/version.Version=$(GOS3_VERSION)
 
 .PHONY: help build build-all test test-integration vet lint clean docker-up docker-down
@@ -8,11 +8,11 @@ help:
 	@echo "  build             Build gos3 binary for the current OS/arch"
 	@echo "  build-all         Cross-compile release binaries for all supported platforms"
 	@echo "  test              Run unit tests with race detector and coverage"
-	@echo "  test-integration  Run integration tests (requires MinIO and MySQL via docker-up)"
+	@echo "  test-integration  Run integration tests (requires the services from docker-up)"
 	@echo "  vet               Run go vet"
 	@echo "  lint              Run golangci-lint"
-	@echo "  docker-up         Start local MinIO and MySQL services"
-	@echo "  docker-down       Stop local MinIO and MySQL services"
+	@echo "  docker-up         Start local MinIO, MySQL, PostgreSQL, and MongoDB services"
+	@echo "  docker-down       Stop the local services"
 	@echo "  clean             Remove build artifacts and test cache"
 
 docker-up:
