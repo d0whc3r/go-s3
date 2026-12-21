@@ -158,3 +158,55 @@ func TestUpdaterRejectsBadChecksum(t *testing.T) {
 		t.Fatalf("existing binary should remain untouched on checksum failure, got %q", string(got))
 	}
 }
+
+func TestUpdaterFailsClosedWhenChecksumsMissing(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "gos3")
+	if err := os.WriteFile(target, []byte("original-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	client := &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			switch req.URL.Path {
+			case "/releases/latest":
+				return &http.Response{
+					StatusCode: http.StatusFound,
+					Header:     http.Header{"Location": []string{"/releases/tag/v2.1.0"}},
+					Body:       io.NopCloser(bytes.NewReader(nil)),
+					Request:    req,
+				}, nil
+			case "/releases/tag/v2.1.0":
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewReader(nil)),
+					Request:    req,
+				}, nil
+			default:
+				return &http.Response{
+					StatusCode: http.StatusNotFound,
+					Body:       io.NopCloser(bytes.NewReader(nil)),
+					Request:    req,
+				}, nil
+			}
+		}),
+	}
+
+	u := &updater.Updater{
+		BaseURL:    "https://example.test",
+		HTTPClient: client,
+		GOOS:       "linux",
+		GOARCH:     "amd64",
+	}
+
+	if _, err := u.Update(context.Background(), "2.0.0", target); err == nil {
+		t.Fatal("expected error when SHA256SUMS.txt returns 404")
+	}
+
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "original-binary" {
+		t.Fatalf("existing binary should remain untouched when checksums are missing, got %q", string(got))
+	}
+}

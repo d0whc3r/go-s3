@@ -135,7 +135,7 @@ func (u *Updater) Update(ctx context.Context, currentVersion, targetPath string)
 		return res, err
 	}
 
-	if expectedHash != "" && !strings.EqualFold(actualHash, expectedHash) {
+	if !strings.EqualFold(actualHash, expectedHash) {
 		return res, fmt.Errorf("checksum mismatch for %s: expected %s, got %s", asset, expectedHash, actualHash)
 	}
 	u.Logger.Debug("verified SHA-256 checksum", "asset", asset, "sha256", actualHash)
@@ -206,9 +206,6 @@ func (u *Updater) fetchExpectedChecksum(ctx context.Context, sumsURL, asset stri
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode == http.StatusNotFound {
-		return "", nil
-	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unexpected HTTP status %d downloading SHA256SUMS.txt", resp.StatusCode)
 	}
