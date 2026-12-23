@@ -135,7 +135,7 @@ func addFileToZip(zw *zip.Writer, filePath, archiveName string, info fs.FileInfo
 	if err != nil {
 		return fmt.Errorf("open %q: %w", filePath, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if _, err := io.Copy(writer, f); err != nil {
 		return fmt.Errorf("write %q to zip: %w", filePath, err)

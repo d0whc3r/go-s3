@@ -86,7 +86,7 @@ func runCLI(cmd *cobra.Command, o CLIOptions, factory ClientFactory) error {
 	}
 
 	if o.Version {
-		fmt.Fprintf(out, "v%s\n", version.Version)
+		_, _ = fmt.Fprintf(out, "v%s\n", version.Version)
 		return nil
 	}
 
@@ -102,10 +102,10 @@ func runCLI(cmd *cobra.Command, o CLIOptions, factory ClientFactory) error {
 			return err
 		}
 		if !res.Updated {
-			fmt.Fprintf(out, "%s Already up to date (v%s)\n", tag, res.LatestVersion)
+			_, _ = fmt.Fprintf(out, "%s Already up to date (v%s)\n", tag, res.LatestVersion)
 			return nil
 		}
-		fmt.Fprintf(out, "%s Updated gos3 from v%s to v%s (%s)\n", tag, res.CurrentVersion, res.LatestVersion, res.TargetPath)
+		_, _ = fmt.Fprintf(out, "%s Updated gos3 from v%s to v%s (%s)\n", tag, res.CurrentVersion, res.LatestVersion, res.TargetPath)
 		return nil
 	}
 
@@ -155,7 +155,7 @@ func runCLI(cmd *cobra.Command, o CLIOptions, factory ClientFactory) error {
 		if err := mgr.UploadFiles(ctx, cfg.Bucket, o.Backup, o.Folder, uploadOpts); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s Backup success in bucket '%s'\n", tag, cfg.Bucket)
+		_, _ = fmt.Fprintf(out, "%s Backup success in bucket '%s'\n", tag, cfg.Bucket)
 	}
 
 	for _, engine := range engines {
@@ -166,7 +166,7 @@ func runCLI(cmd *cobra.Command, o CLIOptions, factory ClientFactory) error {
 		if err := mgr.UploadDatabase(ctx, cfg.Bucket, o.Folder, dumper, uploadOpts); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s %s dump backup success in bucket '%s'\n", tag, dumper.Name(), cfg.Bucket)
+		_, _ = fmt.Fprintf(out, "%s %s dump backup success in bucket '%s'\n", tag, dumper.Name(), cfg.Bucket)
 	}
 
 	if o.List {
@@ -194,9 +194,9 @@ func runDelete(cmd *cobra.Command, mgr *gos3.Manager, bucket string, deletes []s
 		}
 
 		if folder != "" {
-			fmt.Fprintf(out, "%s Deleted %d file(s) in folder '%s' older than '%s' in bucket '%s'\n", tag, len(deleted), folder, durationExpr, bucket)
+			_, _ = fmt.Fprintf(out, "%s Deleted %d file(s) in folder '%s' older than '%s' in bucket '%s'\n", tag, len(deleted), folder, durationExpr, bucket)
 		} else {
-			fmt.Fprintf(out, "%s Deleted %d file(s) older than '%s' in bucket '%s'\n", tag, len(deleted), durationExpr, bucket)
+			_, _ = fmt.Fprintf(out, "%s Deleted %d file(s) older than '%s' in bucket '%s'\n", tag, len(deleted), durationExpr, bucket)
 		}
 	}
 	return nil
@@ -212,13 +212,13 @@ func runList(cmd *cobra.Command, mgr *gos3.Manager, bucket, folder string, out i
 		return err
 	}
 	if len(files) == 0 {
-		fmt.Fprintf(out, "%s No files found in bucket '%s'\n", tag, bucket)
+		_, _ = fmt.Fprintf(out, "%s No files found in bucket '%s'\n", tag, bucket)
 		return nil
 	}
-	fmt.Fprintf(out, "%s File list in bucket '%s': %d\n", tag, bucket, len(files))
+	_, _ = fmt.Fprintf(out, "%s File list in bucket '%s': %d\n", tag, bucket, len(files))
 	for _, f := range files {
 		if f.Key != nil {
-			fmt.Fprintf(out, "%s\n", *f.Key)
+			_, _ = fmt.Fprintf(out, "%s\n", *f.Key)
 		}
 	}
 	return nil

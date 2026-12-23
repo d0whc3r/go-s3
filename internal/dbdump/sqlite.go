@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	_ "modernc.org/sqlite" // register the database/sql driver
 
 	"github.com/d0whc3r/go-s3/internal/config"
 )
@@ -63,7 +63,7 @@ func (d *SQLiteDumper) Dump(ctx context.Context, outDir string, now time.Time) (
 	if err != nil {
 		return "", fmt.Errorf("open sqlite database %q: %w", srcPath, err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	escapedDest := strings.ReplaceAll(destPath, "'", "''")
 	if _, err := db.ExecContext(ctx, fmt.Sprintf("VACUUM INTO '%s'", escapedDest)); err != nil {

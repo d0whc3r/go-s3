@@ -78,10 +78,10 @@ func TestSQLiteDumperEndToEnd(t *testing.T) {
 		CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 		INSERT INTO items (name) VALUES ('alpha'), ('beta');
 	`); err != nil {
-		db.Close()
+		_ = db.Close()
 		t.Fatal(err)
 	}
-	db.Close()
+	_ = db.Close()
 
 	outDir := filepath.Join(tmp, "out")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
@@ -109,7 +109,7 @@ func TestSQLiteDumperEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer snap.Close()
+	defer func() { _ = snap.Close() }()
 
 	var count int
 	if err := snap.QueryRow("SELECT COUNT(*) FROM items").Scan(&count); err != nil {

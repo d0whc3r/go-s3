@@ -175,7 +175,7 @@ func (u *Updater) resolveLatestVersion(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("check latest release: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unexpected HTTP status %d checking latest release", resp.StatusCode)
@@ -204,7 +204,7 @@ func (u *Updater) fetchExpectedChecksum(ctx context.Context, sumsURL, asset stri
 	if err != nil {
 		return "", fmt.Errorf("download SHA256SUMS.txt: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unexpected HTTP status %d downloading SHA256SUMS.txt", resp.StatusCode)
@@ -235,7 +235,7 @@ func (u *Updater) downloadAndHash(ctx context.Context, url string, dst io.Writer
 	if err != nil {
 		return "", fmt.Errorf("download %s: %w", url, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("download %s failed with HTTP %d", url, resp.StatusCode)

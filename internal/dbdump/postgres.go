@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/jackc/pgx/v5/stdlib" // register the database/sql driver
 
 	"github.com/d0whc3r/go-s3/internal/config"
 )
@@ -67,7 +67,7 @@ func (d *PostgresDumper) Dump(ctx context.Context, outDir string, now time.Time)
 	if err != nil {
 		return "", fmt.Errorf("open postgres connection: %w", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	if err := db.PingContext(ctx); err != nil {
 		return "", fmt.Errorf("ping postgres server: %w", err)
@@ -133,9 +133,9 @@ func (d *PostgresDumper) buildConnString() (string, string, error) {
 }
 
 func (d *PostgresDumper) writeDump(ctx context.Context, db *sql.DB, w *bufio.Writer, dbName, schema string, now time.Time) error {
-	fmt.Fprintf(w, "-- gos3 PostgreSQL dump\n")
-	fmt.Fprintf(w, "-- Database: %s | Schema: %s | Generated: %s\n\n", dbName, schema, now.UTC().Format(time.RFC3339))
-	fmt.Fprintf(w, "BEGIN;\n\n")
+	_, _ = fmt.Fprintf(w, "-- gos3 PostgreSQL dump\n")
+	_, _ = fmt.Fprintf(w, "-- Database: %s | Schema: %s | Generated: %s\n\n", dbName, schema, now.UTC().Format(time.RFC3339))
+	_, _ = fmt.Fprintf(w, "BEGIN;\n\n")
 
 	tables, err := pgListTables(ctx, db, schema)
 	if err != nil {
@@ -149,7 +149,7 @@ func (d *PostgresDumper) writeDump(ctx context.Context, db *sql.DB, w *bufio.Wri
 		}
 	}
 
-	fmt.Fprintf(w, "COMMIT;\n")
+	_, _ = fmt.Fprintf(w, "COMMIT;\n")
 	return nil
 }
 
@@ -162,7 +162,7 @@ func pgListTables(ctx context.Context, db *sql.DB, schema string) ([]string, err
 	if err != nil {
 		return nil, fmt.Errorf("list postgres tables: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var tables []string
 	for rows.Next() {
@@ -193,7 +193,7 @@ func (d *PostgresDumper) dumpTable(ctx context.Context, db *sql.DB, w *bufio.Wri
 	if err != nil {
 		return err
 	}
-	defer colRows.Close()
+	defer func() { _ = colRows.Close() }()
 
 	var colDefs []string
 	var colNames []string
@@ -229,16 +229,16 @@ func (d *PostgresDumper) dumpTable(ctx context.Context, db *sql.DB, w *bufio.Wri
 		colDefs = append(colDefs, fmt.Sprintf("  PRIMARY KEY (%s)", strings.Join(quotedPK, ", ")))
 	}
 
-	fmt.Fprintf(w, "-- Table: %s\n", qualified)
-	fmt.Fprintf(w, "DROP TABLE IF EXISTS %s CASCADE;\n", qualified)
-	fmt.Fprintf(w, "CREATE TABLE %s (\n%s\n);\n\n", qualified, strings.Join(colDefs, ",\n"))
+	_, _ = fmt.Fprintf(w, "-- Table: %s\n", qualified)
+	_, _ = fmt.Fprintf(w, "DROP TABLE IF EXISTS %s CASCADE;\n", qualified)
+	_, _ = fmt.Fprintf(w, "CREATE TABLE %s (\n%s\n);\n\n", qualified, strings.Join(colDefs, ",\n"))
 
 	// Dump table rows.
 	dataRows, err := db.QueryContext(ctx, fmt.Sprintf("SELECT %s FROM %s", strings.Join(colNames, ", "), qualified))
 	if err != nil {
 		return err
 	}
-	defer dataRows.Close()
+	defer func() { _ = dataRows.Close() }()
 
 	vals := make([]any, len(colNames))
 	valPtrs := make([]any, len(colNames))
@@ -255,7 +255,7 @@ func (d *PostgresDumper) dumpTable(ctx context.Context, db *sql.DB, w *bufio.Wri
 		for i, v := range vals {
 			formatted[i] = formatPGValue(v)
 		}
-		fmt.Fprintf(w, "%s%s);\n", insertPrefix, strings.Join(formatted, ", "))
+		_, _ = fmt.Fprintf(w, "%s%s);\n", insertPrefix, strings.Join(formatted, ", "))
 	}
 	if err := dataRows.Err(); err != nil {
 		return err
@@ -272,16 +272,16 @@ func (d *PostgresDumper) dumpTable(ctx context.Context, db *sql.DB, w *bufio.Wri
 		  )
 		ORDER BY indexname`, schema, table)
 	if err == nil {
-		defer idxRows.Close()
+		defer func() { _ = idxRows.Close() }()
 		for idxRows.Next() {
 			var idxDef string
 			if err := idxRows.Scan(&idxDef); err == nil && idxDef != "" {
-				fmt.Fprintf(w, "%s;\n", idxDef)
+				_, _ = fmt.Fprintf(w, "%s;\n", idxDef)
 			}
 		}
 	}
 
-	fmt.Fprintf(w, "\n")
+	_, _ = fmt.Fprintf(w, "\n")
 	return nil
 }
 
@@ -297,7 +297,7 @@ func pgPrimaryKeyColumns(ctx context.Context, db *sql.DB, schema, table string) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var cols []string
 	for rows.Next() {

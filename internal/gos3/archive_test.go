@@ -50,7 +50,7 @@ func TestCreateZipFilesAndDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open created zip: %v", err)
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 
 	got := make(map[string]string)
 	for _, f := range zr.File {
@@ -59,7 +59,7 @@ func TestCreateZipFilesAndDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, err := io.ReadAll(rc)
-		rc.Close()
+		_ = rc.Close()
 		if err != nil {
 			t.Fatal(err)
 		}

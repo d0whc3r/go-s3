@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"github.com/JamesStewy/go-mysqldump"
-	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/go-sql-driver/mysql" // register the database/sql driver
 
 	"github.com/d0whc3r/go-s3/internal/config"
 )
@@ -61,7 +61,7 @@ func (d *MySQLDumper) Dump(ctx context.Context, outDir string, now time.Time) (s
 	if err != nil {
 		return "", fmt.Errorf("open mysql connection: %w", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	if err := db.PingContext(ctx); err != nil {
 		return "", fmt.Errorf("ping mysql server %s:%d: %w", d.cfg.Host, d.cfg.Port, err)
@@ -72,7 +72,7 @@ func (d *MySQLDumper) Dump(ctx context.Context, outDir string, now time.Time) (s
 	if err != nil {
 		return "", fmt.Errorf("register mysql dumper: %w", err)
 	}
-	defer dumper.Close()
+	defer func() { _ = dumper.Close() }()
 
 	d.logger.Debug("creating mysql dump", "dir", outDir, "name", dumpName)
 	dumpPath, err := dumper.Dump()

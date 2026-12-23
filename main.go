@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Command gos3 uploads files and database backups to S3-compatible storage.
 package main
 
 import (

@@ -240,10 +240,10 @@ func TestCLISQLiteAndUnsupportedDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes (body) VALUES ('hello');`); err != nil {
-		db.Close()
+		_ = db.Close()
 		t.Fatal(err)
 	}
-	db.Close()
+	_ = db.Close()
 
 	stdout, _, err := runTestCLI(t, mock, "--bucket", "test-bucket", "--sqlite", dbPath, "-f", "db-backups", "-z")
 	if err != nil {

@@ -29,7 +29,7 @@ func (m *Manager) UploadDatabase(ctx context.Context, bucket, folder string, dum
 	if err != nil {
 		return fmt.Errorf("create temp directory for %s dump: %w", dumper.Name(), err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	dumpPath, err := dumper.Dump(ctx, tmpDir, m.now())
 	if err != nil {

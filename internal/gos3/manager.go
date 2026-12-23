@@ -186,7 +186,7 @@ func (m *Manager) UploadFile(ctx context.Context, bucket, filePath, folder strin
 	if err != nil {
 		return nil, fmt.Errorf("open file %q: %w", filePath, err)
 	}
-	defer osFile.Close()
+	defer func() { _ = osFile.Close() }()
 
 	mimeType, err := detectContentType(osFile)
 	if err != nil {
@@ -248,7 +248,7 @@ func (m *Manager) UploadFiles(ctx context.Context, bucket string, paths []string
 		if err != nil {
 			return fmt.Errorf("create temp directory for zip: %w", err)
 		}
-		defer os.RemoveAll(tmpDir)
+		defer func() { _ = os.RemoveAll(tmpDir) }()
 
 		zipPath := filepath.Join(tmpDir, filepath.Base(zipName))
 		m.logger.Debug("creating zip archive", "dest", zipPath, "sources", paths)
