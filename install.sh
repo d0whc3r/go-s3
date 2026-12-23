@@ -72,8 +72,7 @@ verify_checksum() {
 
   expected=$(awk -v name="$asset_name" '$2 == name || $2 == ("*" name) { print $1; exit }' "$sums_file")
   if [ -z "$expected" ]; then
-    log "checksum entry not found for ${asset_name}; skipping verification"
-    return 0
+    fail "no checksum entry for ${asset_name} in SHA256SUMS.txt"
   fi
 
   if command -v sha256sum >/dev/null 2>&1; then
@@ -81,8 +80,7 @@ verify_checksum() {
   elif command -v shasum >/dev/null 2>&1; then
     actual=$(shasum -a 256 "$file" | awk '{ print $1 }')
   else
-    log "neither sha256sum nor shasum found; skipping checksum verification"
-    return 0
+    fail "sha256sum or shasum is required to verify the download"
   fi
 
   if [ "$actual" != "$expected" ]; then
@@ -109,9 +107,9 @@ main() {
   curl -fsSL "${base_url}/${asset}" -o "${tmp_dir}/${BINARY}" || \
     fail "failed to download ${base_url}/${asset}"
 
-  if curl -fsSL "${base_url}/SHA256SUMS.txt" -o "${tmp_dir}/SHA256SUMS.txt" 2>/dev/null; then
-    verify_checksum "${tmp_dir}/${BINARY}" "${tmp_dir}/SHA256SUMS.txt" "${asset}"
-  fi
+  curl -fsSL "${base_url}/SHA256SUMS.txt" -o "${tmp_dir}/SHA256SUMS.txt" || \
+    fail "failed to download ${base_url}/SHA256SUMS.txt"
+  verify_checksum "${tmp_dir}/${BINARY}" "${tmp_dir}/SHA256SUMS.txt" "${asset}"
 
   chmod +x "${tmp_dir}/${BINARY}"
 
