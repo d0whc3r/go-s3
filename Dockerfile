@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 go build \
     -ldflags="-s -w -X github.com/d0whc3r/go-s3/internal/version.Version=${VERSION}" \
     -o /out/gos3 .
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 
 LABEL org.opencontainers.image.source="https://github.com/d0whc3r/go-s3" \
       org.opencontainers.image.description="S3-compatible backup and retention CLI" \
