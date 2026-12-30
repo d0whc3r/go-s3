@@ -342,6 +342,13 @@ func (m *Manager) deleteObjects(ctx context.Context, bucket string, files []type
 			return allDeleted, fmt.Errorf("delete objects in bucket %q: %w", bucket, err)
 		}
 		allDeleted = append(allDeleted, out.Deleted...)
+		if len(out.Errors) > 0 {
+			failures := make([]string, 0, len(out.Errors))
+			for _, failure := range out.Errors {
+				failures = append(failures, fmt.Sprintf("%q: %s", aws.ToString(failure.Key), aws.ToString(failure.Code)))
+			}
+			return allDeleted, fmt.Errorf("delete objects in bucket %q: %s", bucket, strings.Join(failures, ", "))
+		}
 	}
 
 	return allDeleted, nil

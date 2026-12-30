@@ -44,9 +44,10 @@ type mockObject struct {
 }
 
 type mockS3Client struct {
-	buckets     map[string]map[string]mockObject
-	pageSize    int
-	deleteCalls int
+	buckets      map[string]map[string]mockObject
+	pageSize     int
+	deleteCalls  int
+	deleteErrors map[string]string
 }
 
 func newMockS3() *mockS3Client {
@@ -175,14 +176,19 @@ func (m *mockS3Client) DeleteObjects(_ context.Context, params *s3.DeleteObjects
 		return nil, fmt.Errorf("no such bucket %q", b)
 	}
 	var deleted []types.DeletedObject
+	var failures []types.Error
 	for _, id := range params.Delete.Objects {
 		k := aws.ToString(id.Key)
+		if code, failed := m.deleteErrors[k]; failed {
+			failures = append(failures, types.Error{Key: id.Key, Code: aws.String(code)})
+			continue
+		}
 		if _, ok := objs[k]; ok {
 			delete(objs, k)
 			deleted = append(deleted, types.DeletedObject{Key: aws.String(k)})
 		}
 	}
-	return &s3.DeleteObjectsOutput{Deleted: deleted}, nil
+	return &s3.DeleteObjectsOutput{Deleted: deleted, Errors: failures}, nil
 }
 
 func TestManagerUploadFilePreservesRealContents(t *testing.T) {
@@ -323,5 +329,55 @@ func TestManagerUploadDatabaseValidation(t *testing.T) {
 	}
 	if err := mgr.UploadDatabase(context.Background(), "b", "mysql", dumper, gos3.UploadOptions{}); err == nil {
 		t.Fatal("expected error when MySQL credentials are missing")
+	}
+}
+
+func TestCleanOlderOverflow(t *testing.T) {
+	mock := newMockS3()
+	mock.buckets["backups"] = map[string]mockObject{
+		"recent": {lastModified: time.Now().Add(-time.Hour)},
+	}
+	deleted, err := gos3.New(mock, nil).CleanOlder(t.Context(), "backups", "3000000h", "")
+	if err == nil || len(deleted) != 0 || mock.deleteCalls != 0 {
+		t.Fatalf("overflow should prevent deletion: err=%v deleted=%d calls=%d", err, len(deleted), mock.deleteCalls)
+	}
+}
+
+func TestDeleteAllContentPartialFailure(t *testing.T) {
+	mock := newMockS3()
+	objects := make(map[string]mockObject)
+	for i := range 2001 {
+		objects[fmt.Sprintf("file-%04d", i)] = mockObject{}
+	}
+	mock.buckets["backups"] = objects
+	mock.deleteErrors = map[string]string{"file-1000": "AccessDenied", "file-1001": "InternalError"}
+
+	deleted, err := gos3.New(mock, nil).DeleteAllContent(t.Context(), "backups")
+	if err == nil {
+		t.Fatalf("expected per-object errors, got nil with %d deletions", len(deleted))
+	}
+	for key, code := range mock.deleteErrors {
+		if !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), code) {
+			t.Errorf("missing failure for %s (%s) in %v", key, code, err)
+		}
+	}
+	if len(deleted) != 1998 || aws.ToString(deleted[0].Key) != "file-0000" || aws.ToString(deleted[1997].Key) != "file-1999" {
+		t.Errorf("expected 1998 confirmed deletions across both batches, got %d", len(deleted))
+	}
+	if _, ok := objects["file-2000"]; !ok || mock.deleteCalls != 2 {
+		t.Errorf("expected to stop after the second batch, got %d calls", mock.deleteCalls)
+	}
+}
+
+func TestCleanOlderSingleDeleteFailure(t *testing.T) {
+	mock := newMockS3()
+	mock.buckets["backups"] = map[string]mockObject{
+		"protected": {lastModified: time.Now().Add(-48 * time.Hour)},
+	}
+	mock.deleteErrors = map[string]string{"protected": "AccessDenied"}
+
+	deleted, err := gos3.New(mock, nil).CleanOlder(t.Context(), "backups", "1d", "")
+	if err == nil || !strings.Contains(err.Error(), "protected") || !strings.Contains(err.Error(), "AccessDenied") || len(deleted) != 0 {
+		t.Fatalf("expected one failed deletion, got %d deleted and error %v", len(deleted), err)
 	}
 }
